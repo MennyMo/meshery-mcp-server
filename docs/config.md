@@ -1,7 +1,7 @@
 # Configuration
 
 The full configuration reference has moved to
-[docs/configuration.md](docs/configuration.md). This page remains as a short
+[docs/configuration.md](configuration.md). This page remains as a short
 overview and pointer; `docs/configuration.md` is the source of truth for every
 setting, environment variable, config file key, default, and error message.
 
@@ -16,7 +16,7 @@ setting, restart the server; there is no hot reload.
 | Meshery provider token | `MESHERY_API_TOKEN` | `meshery.token` | *(none)* |
 | Log level | `LOG_LEVEL` | `log.level` | `info` |
 
-See [docs/configuration.md](docs/configuration.md) for accepted values,
+See [docs/configuration.md](configuration.md) for accepted values,
 precedence rules, the config file format, token handling, Docker notes,
 logging, errors, and the contributor guide for adding a setting.
 
@@ -28,7 +28,7 @@ MCP clients such as Claude Desktop, Claude Code, VS Code and Cursor start the
 server themselves and talk to it over stdin/stdout. You configure the command
 they run and its environment. Each client uses its own config file format; the
 examples below use Claude Desktop's. Client-specific guides live in
-[docs/integrations/](docs/integrations/).
+[docs/integrations/](integrations/).
 
 **Native binary:**
 
@@ -118,4 +118,4 @@ Use `make docker-run` only to try the image by hand; do not point an AI app at i
 ## For contributors
 
 The detailed contributor guide for adding a setting lives in
-[docs/configuration.md](docs/configuration.md#for-contributors).
+[docs/configuration.md](configuration.md#for-contributors).

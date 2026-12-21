@@ -8,7 +8,7 @@ file).
 > [!NOTE]
 > **Early development.** The MCP server itself is not yet implemented: the
 > binary loads and validates its configuration, logs a startup line, and exits.
-> See [docs/config.md](docs/config.md) and the [project status](../README.md#project-status)
+> See [docs/config.md](config.md) and the [project status](../README.md#project-status)
 > section of the README for what is built and what is planned.
 
 ## Install methods
@@ -30,7 +30,7 @@ make build            # writes bin/meshery-mcp-server
 **Install with `go install`:**
 
 ```sh
-go install github.com/meshery-extensions/meshery-mcp-server@latest
+go install github.com/meshery-extensions/meshery-mcp-server/cmd/meshery-mcp-server@latest
 ```
 
 This puts `meshery-mcp-server` in your `$GOBIN` (usually
@@ -50,14 +50,14 @@ Inside a container, `localhost` refers to the container itself, so
 `http://host.docker.internal:9081` by default. Override it with
 `DOCKER_MESHERY_SERVER_URL`. `MESHERY_API_TOKEN` is forwarded from your shell.
 
-See the [Docker section of the configuration reference](docs/config.md#docker)
+See the [Docker section of the configuration reference](config.md#docker)
 for details.
 
 ### Not yet available
 
 The following install methods are configured or planned but not yet published:
 
-- **Pre-built release binaries** — [`goreleaser.yml`](.github/.goreleaser.yml)
+- **Pre-built release binaries** — [`goreleaser.yml`](../.github/.goreleaser.yml)
   is configured to build darwin/linux/windows archives, but no releases or tags
   have been published yet.
 - **Homebrew tap** — none exists yet.
@@ -76,5 +76,5 @@ embedded at build time via `-ldflags` and appear in the startup log.
 
 ## Next step
 
-Configure the server (see [docs/configuration.md](docs/configuration.md)),
-then connect an MCP client (see [docs/integrations/](docs/integrations/)).
+Configure the server (see [docs/configuration.md](configuration.md)),
+then connect an MCP client (see [docs/integrations/](integrations/)).

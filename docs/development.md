@@ -5,16 +5,16 @@ Build, test, and contribute to the Meshery MCP Server.
 > [!NOTE]
 > **Early development.** The MCP server itself is not yet implemented: the
 > binary loads and validates its configuration, logs a startup line, and exits.
-> The [`internal/tools`](internal/tools),
-> [`internal/resources`](internal/resources), and
-> [`internal/prompts`](internal/prompts) packages are empty stubs waiting for
+> The [`internal/tools`](../internal/tools),
+> [`internal/resources`](../internal/resources), and
+> [`internal/prompts`](../internal/prompts) packages are empty stubs waiting for
 > tool/resource/prompt registrations.
 
 ## Prerequisites
 
 | Tool | Version | Needed for |
 |------|---------|------------|
-| [Go](https://go.dev/doc/install) | as declared in [`go.mod`](go.mod) | Building and testing |
+| [Go](https://go.dev/doc/install) | as declared in [`go.mod`](../go.mod) | Building and testing |
 | [golangci-lint](https://golangci-lint.run/welcome/install/) | v2.x | `make lint` |
 | [Docker](https://docs.docker.com/get-docker/) | any recent version | Container builds only |
 | [markdownlint](https://github.com/DavidAnson/markdownlint) | any recent version | `make docs-lint` |
@@ -72,7 +72,7 @@ Inside a container, `localhost` refers to the container, so the default URL is
 ## CI
 
 Every pull request runs three jobs (see
-[`.github/workflows/build-and-test.yml`](.github/workflows/build-and-test.yml):
+[`.github/workflows/build-and-test.yml`](../.github/workflows/build-and-test.yml):
 
 1. **golangci-lint** — `golangci-lint run ./...`
 2. **Build and unit tests** — `go mod tidy` (checked clean), `make build`,
@@ -83,8 +83,8 @@ Markdown-only changes are ignored by CI (`paths-ignore: ["**/*.md", "LICENSE"]`)
 
 ## Adding a new MCP tool / resource / prompt
 
-The [`internal/tools`](internal/tools), [`internal/resources`](internal/resources),
-and [`internal/prompts`](internal/prompts) packages are empty stubs on `master`.
+The [`internal/tools`](../internal/tools), [`internal/resources`](../internal/resources),
+and [`internal/prompts`](../internal/prompts) packages are empty stubs on `master`.
 When the MCP server is implemented (see the [MCP SDK ADR](adr/0001-mcp-sdk-choice.md)),
 each package will expose a `Register` function and an `all*()` list:
 
@@ -100,7 +100,7 @@ To add a capability:
    → result/error).
 3. Wire it through `Register`, which the entrypoint
    (`cmd/meshery-mcp-server/main.go`) calls at startup.
-4. Add the item to [docs/tools-reference.md](docs/tools-reference.md). The drift
+4. Add the item to [docs/tools-reference.md](tools-reference.md). The drift
    test (`test/tools_reference_test.go`) fails if a registered tool is missing
    from the doc.
 5. Add unit tests and an end-to-end test over an in-memory client session
@@ -116,7 +116,7 @@ To add a capability:
 - Prefix PR titles with the component, e.g.
   `[meshery] Add MCP tools registration`.
 - Use "Related to #<issue>" rather than "Closes" unless the issue is resolved.
-- Follow the repo's [PR template](.github/PULL_REQUEST_TEMPLATE.md), including
+- Follow the repo's [PR template](../.github/PULL_REQUEST_TEMPLATE.md), including
   the "Signed commits" checkbox.
 - Run `make lint`, `make fmt`, and `make coverage` before opening a PR.
 - Docs changes (this directory, `README.md`) skip CI's `paths-ignore` but still

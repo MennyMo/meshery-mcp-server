@@ -13,7 +13,7 @@ their inputs, outputs, and example calls.
 
 ## Planned tools
 
-In priority order (from the [README](README.md#planned-scope)):
+In priority order (from the [README](../README.md#project-status)):
 
 | # | Tool | Purpose |
 |---|------|---------|

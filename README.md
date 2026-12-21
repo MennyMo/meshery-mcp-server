@@ -104,7 +104,7 @@ make build              # writes bin/meshery-mcp-server
 Or install with `go install`:
 
 ```sh
-go install github.com/meshery-extensions/meshery-mcp-server@latest
+go install github.com/meshery-extensions/meshery-mcp-server/cmd/meshery-mcp-server@latest
 ```
 
 **With Docker:**
