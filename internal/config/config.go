@@ -6,53 +6,46 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/url"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
-	"time"
 
 	"github.com/spf13/viper"
+
+	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
 )
 
 const (
-	keyMesheryURL                = "meshery.url"
-	keyMesheryAuthMode           = "meshery.auth_mode"
-	keyMesheryKeychainScope      = "meshery.keychain_scope"
-	keyMesheryMaxConcurrentCalls = "meshery.max_concurrent_calls"
-	keyMesheryMaxRetries         = "meshery.max_retries"
-	keyMesheryTimeout            = "meshery.timeout"
-	keyTransportMode             = "transport.mode"
-	keyTransportHost             = "transport.host"
-	keyTransportPort             = "transport.port"
-	keyLogLevel                  = "log.level"
-	keyLogFormat                 = "log.format"
+	keyMesheryURL    = "meshery.url"
+	keyTransportMode = "transport.mode"
+	keyTransportHost = "transport.host"
+	keyTransportPort = "transport.port"
+	keyLogLevel      = "log.level"
+	keyLogFormat     = "log.format"
+	keyToolsToolsets = "tools.toolsets"
 
-	envMesheryURL                = "MESHERY_SERVER_URL"
-	envMesheryAuthMode           = "MESHERY_AUTH_MODE"
-	envMesheryKeychainScope      = "MESHERY_KEYCHAIN_SCOPE"
-	envMesheryMaxConcurrentCalls = "MESHERY_MAX_CONCURRENT_CALLS"
-	envMesheryMaxRetries         = "MESHERY_MAX_RETRIES"
-	envMesheryTimeout            = "MESHERY_TIMEOUT"
-	envMesheryToken              = "MESHERY_API_TOKEN" //nolint:gosec // G101: env var name, not a credential
-	envTransportMode             = "MESHERY_MCP_TRANSPORT"
-	envTransportHost             = "MESHERY_MCP_HOST"
-	envTransportPort             = "MESHERY_MCP_PORT"
-	envAccessKey                 = "MESHERY_MCP_ACCESS_KEY" //nolint:gosec // G101: env var name, not a credential
-	envLogLevel                  = "LOG_LEVEL"
-	envLogFormat                 = "LOG_FORMAT"
+	envMesheryURL    = "MESHERY_SERVER_URL"
+	envMesheryToken  = "MESHERY_API_TOKEN" //nolint:gosec // G101: env var name, not a credential
+	envTransportMode = "MESHERY_MCP_TRANSPORT"
+	envTransportHost = "MESHERY_MCP_HOST"
+	envTransportPort = "MESHERY_MCP_PORT"
+	envAccessKey     = "MESHERY_MCP_ACCESS_KEY" //nolint:gosec // G101: env var name, not a credential
+	envLogLevel      = "LOG_LEVEL"
+	envLogFormat     = "LOG_FORMAT"
+	envToolsToolsets = "MESHERY_MCP_TOOLSETS"
 
-	defaultMesheryURL         = "http://localhost:9081"
-	defaultAuthMode           = "cookie"
-	defaultMaxConcurrentCalls = 4
-	defaultMaxRetries         = 3
-	defaultTimeout            = 30 * time.Second
-	defaultTransportMode      = TransportStdio
-	defaultTransportHost      = "127.0.0.1"
-	defaultTransportPort      = 8080
-	defaultLogLevel           = LogLevelInfo
-	defaultLogFormat          = LogFormatText
+	defaultMesheryURL    = "http://localhost:9081"
+	defaultTransportMode = TransportStdio
+	defaultTransportHost = "127.0.0.1"
+	defaultTransportPort = 8080
+	defaultLogLevel      = LogLevelInfo
+	defaultLogFormat     = LogFormatText
 
 	// MinAccessKeyLength is the shortest HTTP access key accepted: 32
 	// characters, as produced by `openssl rand -hex 16` or longer.
@@ -66,6 +59,19 @@ const (
 var (
 	fileTokenKeys     = []string{"meshery.token", "auth.token"}
 	fileAccessKeyKeys = []string{"transport.access_key", "transport.accesskey"}
+
+	// fileKeys are the settings a config file may contain. Any other key,
+	// such as a misspelled meshery.ur1, is rejected instead of being
+	// silently ignored in favour of the default.
+	fileKeys = []string{
+		keyMesheryURL,
+		keyTransportMode,
+		keyTransportHost,
+		keyTransportPort,
+		keyLogLevel,
+		keyLogFormat,
+		keyToolsToolsets,
+	}
 )
 
 const (
@@ -99,16 +105,12 @@ type Config struct {
 	Auth      AuthConfig      `mapstructure:"auth"`
 	Transport TransportConfig `mapstructure:"transport"`
 	Log       LogConfig       `mapstructure:"log"`
+	Tools     ToolsConfig     `mapstructure:"tools"`
 }
 
 // MesheryConfig describes where the Meshery server is. It holds no identity.
 type MesheryConfig struct {
-	URL                string        `mapstructure:"url"`
-	AuthMode           string        `mapstructure:"auth_mode"`
-	KeychainScope      string        `mapstructure:"keychain_scope"`
-	MaxConcurrentCalls int           `mapstructure:"max_concurrent_calls"`
-	MaxRetries         int           `mapstructure:"max_retries"`
-	Timeout            time.Duration `mapstructure:"timeout"`
+	URL string `mapstructure:"url"`
 }
 
 // RedactedURL returns the URL with any password replaced by "xxxxx", for logs.
@@ -146,12 +148,19 @@ type LogConfig struct {
 	Format string `mapstructure:"format"` // one of the LogFormat* constants
 }
 
+// ToolsConfig controls which MCP toolsets are exposed. An empty Toolsets slice
+// exposes every available toolset.
+type ToolsConfig struct {
+	Toolsets []string `mapstructure:"toolsets"`
+}
+
 // Flags holds command-line overrides. A nil field was not given on the
 // command line. Flags take precedence over environment variables.
 type Flags struct {
 	Transport *string
 	Host      *string
 	Port      *int
+	Toolsets  *string
 }
 
 // Load builds the configuration. configPath is optional; an empty string
@@ -159,16 +168,12 @@ type Flags struct {
 func Load(configPath string, flags Flags) (*Config, error) {
 	v := viper.New()
 	v.SetDefault(keyMesheryURL, defaultMesheryURL)
-	v.SetDefault(keyMesheryAuthMode, defaultAuthMode)
-	v.SetDefault(keyMesheryKeychainScope, "")
-	v.SetDefault(keyMesheryMaxConcurrentCalls, defaultMaxConcurrentCalls)
-	v.SetDefault(keyMesheryMaxRetries, defaultMaxRetries)
-	v.SetDefault(keyMesheryTimeout, defaultTimeout)
 	v.SetDefault(keyTransportMode, string(defaultTransportMode))
 	v.SetDefault(keyTransportHost, defaultTransportHost)
 	v.SetDefault(keyTransportPort, defaultTransportPort)
 	v.SetDefault(keyLogLevel, defaultLogLevel)
 	v.SetDefault(keyLogFormat, defaultLogFormat)
+	v.SetDefault(keyToolsToolsets, []string{})
 
 	if configPath != "" {
 		v.SetConfigFile(configPath)
@@ -185,21 +190,29 @@ func Load(configPath string, flags Flags) (*Config, error) {
 				return nil, ErrAccessKeyInConfigFile(key)
 			}
 		}
+		// Only defaults are set so far, and every default is a file key,
+		// so any other key came from the file.
+		var unknown []string
+		for _, key := range v.AllKeys() {
+			if !slices.Contains(fileKeys, key) {
+				unknown = append(unknown, key)
+			}
+		}
+		if len(unknown) > 0 {
+			slices.Sort(unknown)
+			return nil, ErrUnknownConfigKeys(unknown, configPath)
+		}
 	}
 
 	// MustBindEnv only fails when called without a key, which would be a bug
 	// here, not something a user can fix; panicking is appropriate.
 	v.MustBindEnv(keyMesheryURL, envMesheryURL)
-	v.MustBindEnv(keyMesheryAuthMode, envMesheryAuthMode)
-	v.MustBindEnv(keyMesheryKeychainScope, envMesheryKeychainScope)
-	v.MustBindEnv(keyMesheryMaxConcurrentCalls, envMesheryMaxConcurrentCalls)
-	v.MustBindEnv(keyMesheryMaxRetries, envMesheryMaxRetries)
-	v.MustBindEnv(keyMesheryTimeout, envMesheryTimeout)
 	v.MustBindEnv(keyTransportMode, envTransportMode)
 	v.MustBindEnv(keyTransportHost, envTransportHost)
 	v.MustBindEnv(keyTransportPort, envTransportPort)
 	v.MustBindEnv(keyLogLevel, envLogLevel)
 	v.MustBindEnv(keyLogFormat, envLogFormat)
+	v.MustBindEnv(keyToolsToolsets, envToolsToolsets)
 
 	// Set has the highest precedence in Viper, above environment variables.
 	if flags.Transport != nil {
@@ -211,20 +224,55 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	if flags.Port != nil {
 		v.Set(keyTransportPort, *flags.Port)
 	}
+	if flags.Toolsets != nil {
+		v.Set(keyToolsToolsets, *flags.Toolsets)
+	}
+
+	mode, _ := v.Get(keyTransportMode).(string)
+	switch TransportMode(strings.ToLower(strings.TrimSpace(mode))) {
+	case TransportStdio:
+		// Stdio has no listener. Keep an unused port (such as a Kubernetes
+		// service URL in MESHERY_MCP_PORT) out of the integer decode below.
+		v.Set(keyTransportPort, defaultTransportPort)
+	case TransportHTTP:
+		// Handle these values before Viper's weak integer conversion.
+		switch port := v.Get(keyTransportPort).(type) {
+		case string:
+			// Viper would interpret a leading zero as octal. Trimmed: a port
+			// from a file or secret often ends in a newline, as with the
+			// other settings.
+			n, err := strconv.Atoi(strings.TrimSpace(port))
+			if err != nil {
+				return nil, ErrDecodeConfig(errors.New("transport.port must be a decimal integer"))
+			}
+			v.Set(keyTransportPort, n)
+		case bool:
+			return nil, ErrInvalidPort(port)
+		case float64:
+			if port != math.Trunc(port) {
+				return nil, ErrInvalidPort(port)
+			}
+		}
+	}
 
 	var cfg Config
 	if err := v.Unmarshal(&cfg); err != nil {
 		return nil, ErrDecodeConfig(err)
 	}
-	cfg.Auth.Token = Secret(os.Getenv(envMesheryToken))
-	cfg.Meshery.AuthMode = strings.ToLower(strings.TrimSpace(cfg.Meshery.AuthMode))
+	// Trimmed: a token from a file or secret often ends in a newline,
+	// which HTTP headers and cookies cannot send cleanly, and whitespace-only
+	// values count as unset.
+	cfg.Auth.Token = Secret(strings.TrimSpace(os.Getenv(envMesheryToken)))
 	cfg.Transport.Mode = TransportMode(strings.ToLower(strings.TrimSpace(string(cfg.Transport.Mode))))
 	cfg.Transport.Host = strings.ToLower(strings.TrimSpace(cfg.Transport.Host))
 	if cfg.Transport.Mode == TransportHTTP {
-		cfg.Transport.AccessKey = Secret(os.Getenv(envAccessKey))
+		// Trimmed: a key from a file or secret often ends in a newline,
+		// which no Authorization header can carry.
+		cfg.Transport.AccessKey = Secret(strings.TrimSpace(os.Getenv(envAccessKey)))
 	}
 	cfg.Log.Level = strings.ToLower(strings.TrimSpace(cfg.Log.Level))
 	cfg.Log.Format = strings.ToLower(strings.TrimSpace(cfg.Log.Format))
+	cfg.Tools.Toolsets = normalizeToolsets(cfg.Tools.Toolsets)
 
 	if err := cfg.validate(); err != nil {
 		return nil, err
@@ -252,14 +300,8 @@ func (c *Config) validate() error {
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return ErrInvalidMesheryURL(fmt.Sprintf("Scheme of %v must be http or https", u.Redacted()))
 	}
-	if u.Host == "" {
+	if u.Hostname() == "" {
 		return ErrInvalidMesheryURL(fmt.Sprintf("URL %v has no host", u.Redacted()))
-	}
-
-	switch c.Meshery.AuthMode {
-	case "cookie", "bearer":
-	default:
-		return ErrInvalidAuthMode(c.Meshery.AuthMode)
 	}
 
 	switch c.Transport.Mode {
@@ -291,14 +333,35 @@ func (c *Config) validate() error {
 	default:
 		return ErrInvalidLogFormat(c.Log.Format)
 	}
-	if c.Meshery.MaxConcurrentCalls < 1 {
-		return ErrInvalidMaxConcurrentCalls(c.Meshery.MaxConcurrentCalls)
+
+	known := make(map[string]bool, len(tools.ValidToolsets()))
+	for _, ts := range tools.ValidToolsets() {
+		known[ts] = true
 	}
-	if c.Meshery.MaxRetries < 0 {
-		return ErrInvalidMaxRetries(c.Meshery.MaxRetries)
-	}
-	if c.Meshery.Timeout <= 0 {
-		return ErrInvalidTimeout(c.Meshery.Timeout)
+	for _, ts := range c.Tools.Toolsets {
+		if !known[ts] {
+			return ErrInvalidToolset(ts)
+		}
 	}
 	return nil
+}
+
+func normalizeToolsets(raw []string) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(raw))
+	out := make([]string, 0, len(raw))
+	for _, item := range raw {
+		name := strings.ToLower(strings.TrimSpace(item))
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, name)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
