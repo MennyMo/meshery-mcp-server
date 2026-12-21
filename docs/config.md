@@ -170,7 +170,7 @@ Logs are written to **stderr**. Stdout is reserved for MCP protocol messages, so
 The MCP server is built on the official
 [github.com/modelcontextprotocol/go-sdk](https://pkg.go.dev/github.com/modelcontextprotocol/go-sdk/mcp)
 v1.8.0, targeting protocol revision **2026-07-28** with backward-compatible
-negotiation down to 2025-11-25 (see [docs/adr/0001-mcp-sdk-choice.md](../adr/0001-mcp-sdk-choice.md)).
+negotiation down to 2025-11-25 (see [docs/adr/0001-mcp-sdk-choice.md](adr/0001-mcp-sdk-choice.md)).
 
 ### Transports
 

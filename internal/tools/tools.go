@@ -8,6 +8,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -51,6 +52,12 @@ func register(s *mcp.Server, t Tool) error {
 		result := &mcp.CallToolResult{}
 		if text, ok := out.(string); ok {
 			result.Content = []mcp.Content{&mcp.TextContent{Text: text}}
+		} else if out != nil {
+			b, err := json.Marshal(out)
+			if err != nil {
+				return nil, nil, err
+			}
+			result.Content = []mcp.Content{&mcp.TextContent{Text: string(b)}}
 		}
 		return result, nil, nil
 	})
