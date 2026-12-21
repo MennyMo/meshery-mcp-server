@@ -184,8 +184,8 @@ func (c *Client) Call(ctx context.Context, method, path string, body []byte, too
 			}
 			continue
 		case ClassServiceUnavailable:
-			if attempt == c.maxRetries {
-				return nil, ErrServiceUnavailable(fmt.Errorf("HTTP 503 after %d attempts", c.maxRetries+1))
+			if !isIdempotentMethod(method) || attempt == c.maxRetries {
+				return nil, ErrServiceUnavailable(fmt.Errorf("HTTP 503 after %d attempts", attempt+1))
 			}
 			if err := c.sleep(ctx, class.RetryAfter, attempt); err != nil {
 				return nil, err
@@ -283,4 +283,13 @@ func (c *Client) Revoke(ctx context.Context) error {
 func classRetryAfter(resp *http.Response) time.Duration {
 	delay, _ := parseRetryAfter(resp.Header.Get("Retry-After"))
 	return delay
+}
+
+func isIdempotentMethod(method string) bool {
+	switch strings.ToUpper(method) {
+	case http.MethodGet, http.MethodHead, http.MethodPut, http.MethodDelete:
+		return true
+	default:
+		return false
+	}
 }
